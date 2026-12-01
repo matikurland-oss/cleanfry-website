@@ -160,6 +160,21 @@ export interface PartnerTotalsRow extends PartnerStats {
   partner_id: string;
 }
 
+/** מנוי Web Push של מכשיר של מנהל */
+export interface PushSubscriptionRow {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
 export interface Store {
   hitRateLimit(key: string, max: number, windowSeconds: number): Promise<boolean>;
 
@@ -201,6 +216,14 @@ export interface Store {
   setCouponPartner(couponId: string, partnerId: string | null, actor: Actor): Promise<void>;
   partnerMonthly(partnerId: string): Promise<PartnerMonthRow[]>;
   partnerTotals(): Promise<PartnerTotalsRow[]>;
+
+  /** שומר מנוי פוש של מנהל. אותו endpoint שנרשם שוב מעודכן (גם אם עבר למנהל אחר) */
+  savePushSubscription(userId: string, input: PushSubscriptionInput): Promise<void>;
+  /** מוחק מנוי. עם userId: רק אם הוא שייך למנהל הזה */
+  deletePushSubscription(endpoint: string, userId?: string): Promise<void>;
+  /** כל המנויים, או רק של מנהל אחד */
+  listPushSubscriptions(userId?: string): Promise<PushSubscriptionRow[]>;
+  markPushSubscriptionUsed(endpoint: string): Promise<void>;
 }
 
 let serviceClient: SupabaseClient | null = null;
@@ -417,6 +440,23 @@ export function createSupabaseStore(client?: SupabaseClient): Store {
     async partnerTotals() {
       const rows = check(await db().rpc('partner_totals')) as PartnerTotalsRow[];
       return rows.map(toStats);
+    },
+    async savePushSubscription(userId, input) {
+      check(await db().from('admin_push_subscriptions')
+        .upsert({ user_id: userId, ...input }, { onConflict: 'endpoint' }));
+    },
+    async deletePushSubscription(endpoint, userId) {
+      let query = db().from('admin_push_subscriptions').delete().eq('endpoint', endpoint);
+      if (userId) query = query.eq('user_id', userId);
+      check(await query);
+    },
+    async listPushSubscriptions(userId) {
+      let query = db().from('admin_push_subscriptions').select('id, user_id, endpoint, p256dh, auth');
+      if (userId) query = query.eq('user_id', userId);
+      return check(await query) as PushSubscriptionRow[];
+    },
+    async markPushSubscriptionUsed(endpoint) {
+      check(await db().from('admin_push_subscriptions').update({ last_used_at: new Date().toISOString() }).eq('endpoint', endpoint));
     }
   };
 }

@@ -163,7 +163,15 @@ export const adminApi = {
   createPartner: (input: Record<string, unknown>) =>
     request<{ partner: AdminPartner }>('/api/admin/partners', { method: 'POST', body: JSON.stringify(input) }),
   updatePartner: (id: string, patch: Record<string, unknown>) =>
-    request<{ partner: AdminPartner }>(`/api/admin/partners?id=${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) })
+    request<{ partner: AdminPartner }>(`/api/admin/partners?id=${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  pushStatus: (endpoint?: string) =>
+    request<{ configured: boolean; publicKey: string | null; subscribed?: boolean }>(
+      `/api/admin/push${endpoint ? `?endpoint=${encodeURIComponent(endpoint)}` : ''}`),
+  savePushSubscription: (subscription: PushSubscriptionJSON) =>
+    request<{ ok: true }>('/api/admin/push', { method: 'POST', body: JSON.stringify({ subscription }) }),
+  deletePushSubscription: (endpoint: string) =>
+    request<{ ok: true }>('/api/admin/push', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+  sendTestPush: () => request<{ ok: true; sent: number }>('/api/admin/push', { method: 'POST', body: JSON.stringify({ action: 'test' }) })
 };
 
 export async function partnerRequest<T>(path: string): Promise<T> {

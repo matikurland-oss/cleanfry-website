@@ -2,6 +2,7 @@
 import { createSupabaseStore, getServiceClient, type OrderRow, type Store } from './store.js';
 import { verifierFromEnv, type TranzilaVerifier } from './tranzila.js';
 import { sendConfirmationEmail, type EmailOptions } from './confirmationEmail.js';
+import { pushSenderFromEnv, type PushSender } from './push.js';
 
 export interface AuthUser {
   id: string;
@@ -22,12 +23,15 @@ export interface Deps {
   /** מחזיר את המשתמש לפי JWT של Supabase Auth, או null אם הטוקן לא תקף */
   getUserFromToken: (token: string) => Promise<AuthUser | null>;
   authAdmin: AuthAdmin;
+  /** שליחת התראות Web Push למנהלים */
+  push: PushSender;
   now: () => Date;
 }
 
 let overrides: Partial<Deps> = {};
 let defaultStore: Store | null = null;
 let defaultVerifier: TranzilaVerifier | null = null;
+let defaultPush: PushSender | null = null;
 
 async function getUserFromSupabase(token: string): Promise<AuthUser | null> {
   const { data, error } = await getServiceClient().auth.getUser(token);
@@ -66,6 +70,9 @@ export function deps(): Deps {
     sendEmail: overrides.sendEmail ?? sendConfirmationEmail,
     getUserFromToken: overrides.getUserFromToken ?? getUserFromSupabase,
     authAdmin: overrides.authAdmin ?? supabaseAuthAdmin,
+    get push() {
+      return overrides.push ?? (defaultPush ??= pushSenderFromEnv());
+    },
     now: overrides.now ?? (() => new Date())
   };
 }
