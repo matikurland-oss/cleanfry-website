@@ -11,17 +11,34 @@ import ReportPanel from './ReportPanel';
 import PartnersPanel from './PartnersPanel';
 import AdminTabs, { TAB_PATHS, tabFromPath, type AdminTab } from './AdminTabs';
 import DashboardTab from './DashboardTab';
+import AppControls from './AppControls';
+import { registerAdminServiceWorker } from './pushClient';
 
-function useNoIndex() {
+/** תגיות head של אזור הניהול: noindex, וכל מה שצריך כדי להתקין אותו כאפליקציה. רק ב-/admin, כדי
+ *  שהאתר הציבורי לא יציע ללקוחות להתקין את ממשק הניהול. */
+function useAdminHead() {
   useEffect(() => {
-    const meta = document.createElement('meta');
-    meta.name = 'robots';
-    meta.content = 'noindex, nofollow';
-    document.head.appendChild(meta);
+    const add = (tag: 'meta' | 'link', attrs: Record<string, string>) => {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      document.head.appendChild(el);
+      return el;
+    };
+    const added = [
+      add('meta', { name: 'robots', content: 'noindex, nofollow' }),
+      add('link', { rel: 'manifest', href: '/admin.webmanifest' }),
+      add('link', { rel: 'apple-touch-icon', href: '/apple-touch-icon-admin.png' }),
+      add('meta', { name: 'theme-color', content: '#1e293b' }),
+      add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }),
+      add('meta', { name: 'mobile-web-app-capable', content: 'yes' }),
+      add('meta', { name: 'apple-mobile-web-app-title', content: 'CleanFry ניהול' }),
+      add('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'default' })
+    ];
     const previousTitle = document.title;
     document.title = 'ניהול קופונים | CleanFry';
+    registerAdminServiceWorker();
     return () => {
-      meta.remove();
+      added.forEach((el) => el.remove());
       document.title = previousTitle;
     };
   }, []);
@@ -152,6 +169,8 @@ function Dashboard({ session }: { session: Session }) {
         </div>
       </header>
 
+      <AppControls />
+
       <div className="bg-white rounded-2xl border border-slate-100 p-3 sm:p-4">
         <p className="text-xs font-bold text-slate-500 mb-2">תקופה (שעון ישראל): {period.from} – {period.to}</p>
         <PeriodPicker value={period} onChange={setPeriod} />
@@ -184,7 +203,7 @@ function Dashboard({ session }: { session: Session }) {
 }
 
 export default function AdminApp() {
-  useNoIndex();
+  useAdminHead();
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
 
