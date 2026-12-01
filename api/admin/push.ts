@@ -10,10 +10,17 @@ import { notifyAdmins } from '../_lib/push.js';
 
 const KEY_PATTERN = /^[A-Za-z0-9_-]+={0,2}$/;
 
+// השרת שולח בקשות לכתובת של המנוי, ולכן מקבלים רק שירותי פוש אמיתיים של הדפדפנים (ולא כל כתובת https),
+// כדי שאי אפשר יהיה לגרום לשרת לפנות לכתובת שרירותית.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^(?:[a-z0-9-]+\.)*push\.apple\.com$/, /^(?:[a-z0-9-]+\.)*push\.services\.mozilla\.com$/,
+  /^(?:[a-z0-9-]+\.)*notify\.windows\.com$/];
+
 function validEndpoint(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 1000) return false;
   try {
-    return new URL(value).protocol === 'https:';
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.port === '' && !url.username && !url.password &&
+      PUSH_HOSTS.some((host) => host.test(url.hostname));
   } catch {
     return false;
   }

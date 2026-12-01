@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 
 const subscription = (n: number) => ({
-  endpoint: `https://push.example.com/send/${n}`,
+  endpoint: `https://fcm.googleapis.com/fcm/send/device-${n}`,
   keys: { p256dh: `BKey${n}_-abc`, auth: `Auth${n}` }
 });
 
@@ -110,14 +110,33 @@ describe('admin push API', () => {
   it('rejects invalid subscriptions', async () => {
     const bad = [
       {},
-      { endpoint: 'http://push.example.com/x', keys: { p256dh: 'a', auth: 'b' } },
-      { endpoint: 'https://push.example.com/x', keys: { p256dh: 'a b', auth: 'b' } },
-      { endpoint: 'https://push.example.com/x', keys: { p256dh: 'a' } }
+      { endpoint: 'http://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a', auth: 'b' } },
+      { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a b', auth: 'b' } },
+      { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a' } },
+      // רק שירותי פוש של דפדפנים: לא כתובת שרירותית, לא IP פנימי, לא פורט אחר, לא דומיין שמתחזה
+      { endpoint: 'https://example.com/hook', keys: { p256dh: 'a', auth: 'b' } },
+      { endpoint: 'https://169.254.169.254/latest', keys: { p256dh: 'a', auth: 'b' } },
+      { endpoint: 'https://fcm.googleapis.com:8443/fcm/send/x', keys: { p256dh: 'a', auth: 'b' } },
+      { endpoint: 'https://fcm.googleapis.com.evil.com/x', keys: { p256dh: 'a', auth: 'b' } },
+      { endpoint: 'https://evilpush.apple.com.attacker.net/x', keys: { p256dh: 'a', auth: 'b' } }
     ];
     for (const s of bad) {
       expect((await call(adminPush, { method: 'POST', headers: as('admin-token'), body: { subscription: s } })).status).toBe(400);
     }
     expect(store.pushSubscriptions).toHaveLength(0);
+  });
+
+  it('accepts the real browser push services', async () => {
+    const endpoints = [
+      'https://fcm.googleapis.com/fcm/send/abc',
+      'https://web.push.apple.com/QGx',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc',
+      'https://wns2-db5p.notify.windows.com/w/?token=abc'
+    ];
+    for (const endpoint of endpoints) {
+      const res = await call(adminPush, { method: 'POST', headers: as('admin-token'), body: { subscription: { endpoint, keys: { p256dh: 'BKey', auth: 'Auth' } } } });
+      expect(res.status, endpoint).toBe(201);
+    }
   });
 
   it('sends a test notification only to the current admin', async () => {
