@@ -4,6 +4,7 @@
 // מזהה את ההזמנה בלבד; היא לא הוכחה לתשלום. הרישום עצמו אטומי ומונע כפילויות (record_payment).
 import { deps } from './deps.js';
 import { parseOrderReference } from './orderReference.js';
+import { notifyAdmins, saleNotification } from './push.js';
 import type { EventOutcome, PaymentEventInput } from './store.js';
 
 // רק השדות האלה נשמרים מתוך ה-notify. פרטי כרטיס, ת"ז וכדומה לא נשמרים ולא נרשמים ביומנים.
@@ -73,6 +74,8 @@ export async function processPaymentEvent(eventId: string, event: PaymentEventIn
       } catch {
         // ההזמנה מופיעה בכל מקרה בדשבורד תחת "דורש תשומת לב"
       }
+      // פוש לטלפון של המנהל (פעם אחת לכל הזמנה, כמו המייל). לא זורק.
+      await notifyAdmins(saleNotification(order, true));
     }
     return finish(verification.kind === 'unverifiable' ? 'unverified' : 'verification_failed', orderId, verification.reason);
   }
@@ -89,6 +92,8 @@ export async function processPaymentEvent(eventId: string, event: PaymentEventIn
   if (result.order_newly_paid) {
     // כשל בשליחת המייל לא מבטל את הרכישה; cron/reconcile ינסה שוב בלי ליצור רכישה נוספת
     const paidOrder = (await store.getOrder(orderId)) ?? order;
+    // אם כבר נשלחה עליה התראה כ"ממתינה לאישור" (לפני שהוגדרו מפתחות טרנזילה), לא מתריעים שוב
+    if (!paidOrder.unverified_notice_sent_at) await notifyAdmins(saleNotification(paidOrder, false));
     try {
       await sendEmail(paidOrder);
       await store.recordEmailAttempt(orderId, null);

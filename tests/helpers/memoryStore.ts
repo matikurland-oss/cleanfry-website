@@ -6,7 +6,7 @@ import type { CouponRow } from '../../api/_lib/coupons';
 import type {
   Actor, CouponInput, CouponPatch, CouponReportRow, EventOutcome, NewOrder, OrderRow,
   PartnerInput, PartnerMonthRow, PartnerPatch, PartnerRow, PartnerStats, PartnerTotalsRow,
-  PaymentEventInput, PaymentEventRow, RecordPaymentResult, Store
+  PaymentEventInput, PaymentEventRow, PushSubscriptionInput, PushSubscriptionRow, RecordPaymentResult, Store
 } from '../../api/_lib/store';
 
 export interface MemoryPayment {
@@ -310,4 +310,21 @@ export class MemoryStore implements Store {
     const ids = [...new Set(this.partnerOrders().map((o) => o.partner_id!))];
     return ids.map((id) => ({ partner_id: id, ...MemoryStore.stats(this.partnerOrders(id)) }));
   }
+
+  pushSubscriptions: PushSubscriptionRow[] = [];
+
+  async savePushSubscription(userId: string, input: PushSubscriptionInput) {
+    this.pushSubscriptions = this.pushSubscriptions.filter((s) => s.endpoint !== input.endpoint);
+    this.pushSubscriptions.push({ id: randomUUID(), user_id: userId, ...input });
+  }
+
+  async deletePushSubscription(endpoint: string, userId?: string) {
+    this.pushSubscriptions = this.pushSubscriptions.filter((s) => s.endpoint !== endpoint || (userId !== undefined && s.user_id !== userId));
+  }
+
+  async listPushSubscriptions(userId?: string) {
+    return this.pushSubscriptions.filter((s) => !userId || s.user_id === userId).map((s) => ({ ...s }));
+  }
+
+  async markPushSubscriptionUsed() {}
 }
