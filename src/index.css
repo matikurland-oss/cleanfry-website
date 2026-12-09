@@ -82,3 +82,19 @@ html {
 .animate-fadeIn {
   animation: fadeIn 0.3s ease-out;
 }
+
+/* פופאפ החורף: פתיתי שלג שיורדים לאט בחלק העליון */
+.cf-snowflake {
+  position: absolute;
+  top: -24px;
+  animation: cf-snowfall linear infinite;
+  pointer-events: none;
+}
+@keyframes cf-snowfall {
+  from { transform: translateY(0) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.9; }
+  to { transform: translateY(150px) rotate(180deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-snowflake { animation: none; top: auto; opacity: 0.5; }
+}
